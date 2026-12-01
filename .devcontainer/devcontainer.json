@@ -1,13 +1,13 @@
 // configuration of codespace server
 // more info https://containers.dev/implementors/json_reference/
 {
-    // configure image
-	"image": "mcr.microsoft.com/devcontainers/universal:2",
-    // install dependencies from package.json
-	"onCreateCommand": "yarn install",
+	// klein image met alleen Node.js 22 (het universal-image is vele GB groot en traag)
+	"image": "mcr.microsoft.com/devcontainers/javascript-node:22",
+	// installeer sqlite3 (voor de terminal) en de packages uit package.json
+	"onCreateCommand": "sudo apt-get update && sudo apt-get install -y --no-install-recommends sqlite3 && npm install --no-audit --no-fund",
 
 	// has to be set to handle merge conflicts properly
-	"postCreateCommand": "echo '.headers on\n.mode column' > ~/.sqliterc && git config --global pull.rebase false",
+	"postCreateCommand": "printf '.headers on\\n.mode column\\n' > ~/.sqliterc && git config --global pull.rebase false",
 
 	// Use 'forwardPorts' to make a list of ports inside the container available locally.
 	"forwardPorts": [
