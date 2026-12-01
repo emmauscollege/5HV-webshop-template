@@ -1,16 +1,13 @@
 {
-  "dependencies": {
-   "better-sqlite3": ">=11.6.0",
-   "express": ">=4.21.1",
-   "nodemailer": ">=6.9.16"
-  },
-  "name": "5v-webshop",
-  "version": "1.0.2",
-  "main": "start.sh",
+  "name": "5hv-webshop",
+  "version": "2.0.0",
+  "private": true,
   "scripts": {
     "start": "bash start.sh"
   },
-  "repository": "https://github.com/emmauscollege/5V-webshop.git",
-  "author": "svgeest <gee@emmauscollege.nl>",
+  "dependencies": {
+    "better-sqlite3": "^11.6.0",
+    "express": "^4.21.1"
+  },
   "license": "MIT"
 }

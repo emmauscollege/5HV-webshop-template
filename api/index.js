@@ -1,212 +1,84 @@
-// database setup, we use better-sqlite3 because it is basic
-// for advanced documentation see 
-// https://www.npmjs.com/package/better-sqlite3
-const Database = require('better-sqlite3');
-// all sql-statements will be sent to console for debug purpose
-const db = new Database('db/my.db', { verbose: console.log });
-// onze code negeert errors in sql-commando's maar de database drukt errors af op de console
+// De server van de webshop.
+// Hij doet twee dingen:
+// 1. Hij stuurt de bestanden uit de map web naar de browser (de website).
+// 2. Hij beantwoordt vragen van de website via adressen die beginnen met /api.
+//    Het antwoord haalt hij uit de database en stuurt hij terug als JSON.
 
-// server, we use express because that is the most common package
-// for advanced documentation see 
-// see https://expressjs.com 
 const express = require('express')
+const Database = require('better-sqlite3')
+
+// open de database, elke SQL-opdracht wordt in de terminal getoond
+const db = new Database('db/my.db', { verbose: console.log })
+
 const app = express()
-const port = 8080; // standard port for https
+app.use(express.json())       // zodat de server JSON kan lezen die de website stuurt
+app.use(express.static('web')) // stuur de bestanden uit de map web naar de browser
 
-const bodyParser = require('body-parser')
-app.use(bodyParser.json())
-app.use(
-  bodyParser.urlencoded({
-    extended: true,
-  })
-)
-
-// defineer startpunt voor statische bestanden
-app.use(express.static('web'))
-
-// definieer startpunten voor de API-server
-app.get('/api/echo', echoRequest)
-app.get('/api/categories', getCategories)
+// koppel elk adres van de API aan een functie
 app.get('/api/products', getProducts)
 app.get('/api/products/:id', getProductById)
-//app.get('/api/products/:id/related', db.getRelatedProductsById)
-// our API is not protected...so let's not expose these
-// app.post('/api/products', createProduct)
-// app.put('/api/products/:id', updateProduct)
-// app.delete('/api/products/:id', deleteProduct)
-app.post('/api/checkout', checkoutOrder)
+app.post('/api/checkout', checkout)
 
-// start de server!
-app.listen(port, serverIsGestart)
+app.listen(8080, serverIsGestart)
 
 function serverIsGestart() {
-  console.log(`De server is opgestart en is bereikbaar op poort ${port}`)
+  console.log('De webshop draait op poort 8080')
 }
 
-// -----------------------
-// functies die API requests afhandelen
-// -----------------------
+// -----------------------------------------
+// Functies die vragen van de website beantwoorden
+// -----------------------------------------
 
-// stuurt de variabelen uit het request
-// terug naar de browser en in de console
-function echoRequest(request, response) {
-  console.log('API ontvangt /api/echo/?', request.query)
-  response.status(200).send(request.query)
-}
-
-function getCategories(request, response) {
-  console.log('API ontvangt /api/categories/')
-  // TODO: breid database uit zodat onderstaande query een lijstje categoriën levert.
-  const sqlOpdracht = db.prepare('SELECT categories.name AS category_name FROM categories ORDER BY id ASC')
-  const data = sqlOpdracht.all()
-  // console.log(JSON.stringify(data, null, 2))
-  response.status(200).send(data)
-  console.log('API verstuurt /api/categories/')
-}
-
+// GET /api/products
+// Geeft alle producten.
+// Met ?zoek=... krijg je alleen producten waarvan de naam dat woord bevat.
+// Voorbeeld: /api/products?zoek=film
 function getProducts(request, response) {
-  console.log('API ontvangt /api/products/', request.query)
-  let data = []
-  const sqlOpdracht = db.prepare('SELECT products.id AS id, products.name AS name, products.description AS description, products.code AS code, products.price AS price FROM products ORDER BY id ASC')
-  data = sqlOpdracht.all()
-  // console.log(JSON.stringify(data, null, 2))
-  response.status(200).send(data)
-  console.log('API verstuurt /api/products/')
+  const zoek = request.query.zoek || ''
+  const sqlOpdracht = db.prepare('SELECT id, name, description, code, price FROM products WHERE name LIKE ? ORDER BY id')
+  const producten = sqlOpdracht.all(`%${zoek}%`)
+  response.json(producten)
 }
 
+// GET /api/products/3
+// Geeft één product, hier het product met id 3.
 function getProductById(request, response) {
-  console.log('API ontvangt /api/products/:id', request.query)
-  let data = []
-  const product_id = parseInt(request.params.id)
-  const sqlOpdracht = db.prepare('SELECT products.id AS id, products.name AS name, products.description AS description, products.code AS code, products.price AS price FROM products WHERE id = ?')
-  data = sqlOpdracht.all(product_id)
-  if (data.length == 0) {
-    response.status(404).json({ errorMessage: 'Product niet gevonden' })
+  const id = request.params.id
+  const sqlOpdracht = db.prepare('SELECT id, name, description, code, price FROM products WHERE id = ?')
+  const product = sqlOpdracht.get(id)
+  if (product) {
+    response.json(product)
   } else {
-    response.status(200).json(data[0])
+    response.status(404).json({ fout: 'Product niet gevonden' })
   }
 }
 
-// ---------------------------------
-// email bestelling
-// ---------------------------------
+// POST /api/checkout
+// Ontvangt een bestelling: de gegevens van de klant en de winkelwagen.
+// De winkelwagen ziet er zo uit: { "3": 2, "5": 1 } (product 3 twee keer, product 5 één keer).
+// De bestelling wordt in de terminal getoond.
+function checkout(request, response) {
+  const klant = request.body.klant
+  const winkelwagen = request.body.winkelwagen
 
-function checkoutOrder(request, response) {
-  console.log("API ontvangt /api/checkout/")
-
-  // lees informatie die is meegestuurd naar api via POST-request
-  var { name, adres, postcode, plaats, email, phone, productIds, productAmounts } = request.body
-  console.log("data ontvangen via post-request:")
-  console.log(request.body)
-
-  // define productIds and ProductAmounts as array 
-  // if there are 0 or 1 products this code is needed
-  productIds = productIds || []
-  if (!Array.isArray(productIds)) {
-    productIds = [productIds]
+  // de prijzen halen we uit de database, niet uit de browser (daar kan iemand mee knoeien)
+  const sqlOpdracht = db.prepare('SELECT name, price FROM products WHERE id = ?')
+  let totaal = 0
+  console.log('Nieuwe bestelling van', klant)
+  for (const id in winkelwagen) {
+    const product = sqlOpdracht.get(id)
+    if (!product) {
+      return response.status(400).json({ fout: `Product ${id} bestaat niet meer. Leeg je winkelwagen.` })
+    }
+    const aantal = winkelwagen[id]
+    console.log(`${aantal} x ${product.name} à € ${product.price.toFixed(2)}`)
+    totaal += aantal * product.price
   }
-  productAmounts = productAmounts || []
-  if (!Array.isArray(productAmounts)) {
-    productAmounts = [productAmounts]
-  }
+  console.log(`Totaal: € ${totaal.toFixed(2)}`)
 
-  // order id maken: date + random number
-  var today = new Date();
-  const orderId = today.getFullYear() + '/' + (today.getMonth() + 1) + '/' + today.getDate() + '-' + String(Math.floor(Math.random() * 1000))
+  // ordernummer: datum + willekeurig getal, bijvoorbeeld 2026-12-1-123
+  const vandaag = new Date()
+  const orderId = `${vandaag.getFullYear()}-${vandaag.getMonth() + 1}-${vandaag.getDate()}-${Math.floor(Math.random() * 1000)}`
 
-  // maak tabel met info uit database over producten uit winkelmand
-  var totaalBedrag = 0;
-  var articleTable = "<table>"
-  articleTable += "<tr><th>Id</th><th>Code</th><th>Naam</th><th>Prijs per stuk</th><th>Aantal</th><th>Aantal * prijs</th></tr>"
-  for (let i in productIds) { // herhaal voor elke index van productIds[]
-    let id = productIds[i]
-    const sqlOpdracht = db.prepare('SELECT * FROM products WHERE id = ?')
-    const row = sqlOpdracht.get(id)
-    let aantalMaalPrijs = productAmounts[i] * row.price
-    articleTable += `<tr><td>${row.id}</td><td>${row.code}</td><td>${row.name}</td><td>€ ${row.price.toFixed(2)}</td><td>${productAmounts[i]}</td><td>€ ${aantalMaalPrijs.toFixed(2)}</td></tr>`
-    totaalBedrag += aantalMaalPrijs
-  }
-  articleTable += `<tr><td colspan="5">Totaal</td><td>€ ${totaalBedrag.toFixed(2)}</td></tr>`
-  articleTable += "</table>"
-
-  // maak inhoud van mailbericht
-  var body = `<html><body>Hi<br><br>Bedankt voor je bestelling met nummer <b>${orderId}</b><br><br>\n` +
-    `Naam: ${name || '-'} <br>\n` +
-    `Adres: ${adres || '-'} <br>\n` +
-    `Postcode: ${postcode || '-'} <br>\n` +
-    `Plaats: ${plaats || '-'} <br>\n` +
-    `Email: ${email || '-'}<br>\n` +
-    `Telefoon: ${phone || '-'}<br>\n` +
-    articleTable +
-    //`productIds: ${productIds || '-'}<br>\n` + 
-    //`productAmounts: ${productAmounts || '-'}<br>\n` + 
-    `groet,<br><br>\n\nShop Mailer\n</body></html>`
-
-
-  // check mailconfig en verstuur mail
-  if (mailConfigOK()) {
-    sendMail('Bevestiging van bestelling', body, email)
-  } else {
-    console.log("Geen mail verstuurd: GMAIL_EMAIL, GMAIL_PASSWORD of ORDER_MAIL_TO niet ingesteld")
-    console.log(body)
-  }
-
-  response.status(200).send({ orderId })
+  response.json({ orderId: orderId, totaal: totaal })
 }
-
-// --------------------------
-// sent mail hulp onderdelen
-// --------------------------
-
-var nodemailer = require('nodemailer'); // laad module voor versturen van email
-
-function mailConfigOK() {
-  return process.env.GMAIL_EMAIL !== undefined &&
-    process.env.GMAIL_PASSWORD !== undefined &&
-    process.env.ORDER_MAIL_TO !== undefined
-}
-
-function sendMail(subject, body, recipent) {
-
-  // definieer de mail
-  const mailOptions = {
-    from: process.env.GMAIL_EMAIL,
-    to: recipent,
-    bcc: process.env.ORDER_MAIL_TO,
-    subject: subject,
-    html: body
-  };
-
-  // definieer de inloggegegens voor gmail
-  const transporter = nodemailer.createTransport({
-    service: 'gmail',
-    auth: {
-      user: process.env.GMAIL_EMAIL,
-      pass: process.env.GMAIL_PASSWORD
-    }
-  });
-
-  // controlleer de connnectie met gmail
-  // zie console.log voor errors
-  // veelvoorkomende oorzaken van errors: 
-  // - verkeerd wachtwoord/inlognaam, 
-  // - less secure apps niet toegestaan in google (oplossing: pas setting in je gmail aan), 
-  // - 2fa aangezet in google maar geen apppassword gebruikt (oplossing: maak app specifiek wachtwoord in je gmail)
-  transporter.verify(function (error, success) {
-    if (error) {
-      console.log(error);
-    } else {
-      console.log("Server is ready to take our messages");
-    }
-  });
-
-  // verstuur mail
-  transporter.sendMail(mailOptions, function (error, info) {
-    if (error) {
-      console.log(error);
-    } else {
-      console.log('Email sent: ' + info.response);
-    }
-  });
-
-} 

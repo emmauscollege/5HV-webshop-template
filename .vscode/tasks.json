@@ -4,7 +4,7 @@
     {
       "label": "Bouw DB & Start API",
       "type": "shell",
-      "command": "./start.sh",
+      "command": "bash start.sh",
       "problemMatcher": [],
       "group": "build",
       "presentation": {

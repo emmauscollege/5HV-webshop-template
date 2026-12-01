@@ -1,76 +1,63 @@
-/* all pages */
+/* opmaak van de webshop */
+
+body {
+  background-color: white;
+}
+
+main {
+  margin-top: 20px;
+}
 
 footer {
   margin: 20px;
   font-size: 12px;
-} 
-
-.toast {
-    /* dirty: below 'card' button  */
-    position: fixed; 
-    top: 50px; 
-    right: 0; 
-    z-index:0;
 }
 
-.shop-button {
-  font-size: 15px;
-  margin-top: -4px;
-}
-
-.article-container {
-  margin: auto;
-}
-
-.card {
-  width:200px; 
-  height: 700px; 
-  margin-bottom: 20px
-}
-
-.card-header {
-  height: 5em;
-}
-
-.card-text {
-  min-height:10em
-}
-
-/* index page */
-.product{
-  width: 100%; 
-  height: inherit; 
-  margin-bottom: 20px;
+/* index.html: productkaarten naast elkaar */
+.producten {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
   margin-top: 20px;
 }
 
-.product img {
-  margin: auto;
-  margin-top: 20px;
+.producten .card {
+  width: 220px;
+  cursor: pointer;
 }
 
-.product > .card-header {
-  height:3em
+/* product.html */
+.product-detail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
 }
 
-.product-properties > li > .property-name {
+.product-detail img {
+  width: 300px;
+}
+
+.aantal {
+  width: 80px;
   display: inline-block;
+}
+
+/* winkelwagen.html */
+.regel {
+  margin-bottom: 10px;
+}
+
+.regel_plaatje {
   width: 50px;
 }
-.product_amount {
-  width: 80px
+
+#bestelformulier input {
+  margin-bottom: 10px;
 }
 
-/* basket page */
-.product-properties {
-  margin-top:20px;
-  list-style: none; 
-  padding-left: 5px; 
-  font-size: 15px"
+/* melding rechtsboven als je iets in je winkelwagen stopt */
+.melding {
+  position: fixed;
+  top: 10px;
+  right: 10px;
 }
-
-.product_row  .product-properties  li {
-  width: 25%;
-  float: left;
-}
-

@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="nl">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Winkelwagen</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+
+<body>
+  <!-- menubalk -->
+  <nav class="navbar navbar-light bg-light">
+    <a class="navbar-brand" href="/">Shop</a>
+    <a class="btn btn-outline-success" href="/winkelwagen.html">Winkelwagen <span id="aantal_in_menu"></span></a>
+  </nav>
+
+  <main class="container">
+    <h4>Winkelwagen</h4>
+
+    <!-- hier zet JavaScript de producten uit de winkelwagen neer -->
+    <div id="regels"></div>
+    <p id="leeg" class="alert alert-info">Je winkelwagen is leeg.</p>
+
+    <p>Totaal: € <span id="totaal">0.00</span></p>
+    <p>
+      <button class="btn btn-outline-dark" onclick="leegWinkelwagen(); toonWinkelwagen()">Winkelwagen legen</button>
+      <a class="btn btn-outline-dark" href="/">Verder winkelen</a>
+    </p>
+
+    <!-- bestelformulier: 'required' betekent dat het veld verplicht is -->
+    <form id="bestelformulier" onsubmit="bestel(event)">
+      <h4>Je gegevens</h4>
+      <input class="form-control" name="naam" placeholder="Voornaam en achternaam" required>
+      <input class="form-control" name="adres" placeholder="Straat en huisnummer" required>
+      <input class="form-control" name="postcode" placeholder="1234 AB" required>
+      <input class="form-control" name="plaats" placeholder="Woonplaats" required>
+      <input class="form-control" name="email" type="email" placeholder="naam@voorbeeld.nl" required>
+      <button class="btn btn-success" type="submit">Bestellen</button>
+    </form>
+
+    <!-- hier komt de melding of de bestelling gelukt is -->
+    <div id="status"></div>
+  </main>
+
+  <!-- template voor één regel in de winkelwagen -->
+  <template id="regel">
+    <div class="card regel">
+      <div class="card-body">
+        <img class="regel_plaatje">
+        <span class="regel_naam"></span>
+        <span class="regel_prijs"></span>
+        <button class="btn btn-outline-dark regel_min">-</button>
+        <span class="regel_aantal"></span>
+        <button class="btn btn-outline-dark regel_plus">+</button>
+        <button class="btn btn-outline-dark regel_verwijder">🗑</button>
+      </div>
+    </div>
+  </template>
+
+  <footer>
+    <hr>
+    <p>Deze website is een opdracht voor het vak informatica op het Emmauscollege Rotterdam.</p>
+  </footer>
+
+  <script src="/js/winkelwagen.js"></script>
+  <script>
+    // zet alle producten uit de winkelwagen op de pagina
+    function toonWinkelwagen() {
+      const winkelwagen = leesWinkelwagen()
+      const regels = document.querySelector('#regels')
+      regels.innerHTML = '' // maak de lijst eerst leeg
+
+      for (const id in winkelwagen) {
+        const product = winkelwagen[id].product
+        const regel = document.querySelector('#regel').content.cloneNode(true)
+        regel.querySelector('.regel_plaatje').src = `/images/${product.id}.jpg`
+        regel.querySelector('.regel_naam').textContent = product.name
+        regel.querySelector('.regel_prijs').textContent = `€ ${product.price.toFixed(2)}`
+        regel.querySelector('.regel_aantal').textContent = winkelwagen[id].aantal
+        regel.querySelector('.regel_min').onclick = () => { veranderAantal(id, -1); toonWinkelwagen() }
+        regel.querySelector('.regel_plus').onclick = () => { veranderAantal(id, 1); toonWinkelwagen() }
+        regel.querySelector('.regel_verwijder').onclick = () => { verwijder(id); toonWinkelwagen() }
+        regels.appendChild(regel)
+      }
+
+      const isLeeg = Object.keys(winkelwagen).length == 0
+      document.querySelector('#leeg').hidden = !isLeeg
+      document.querySelector('#bestelformulier').hidden = isLeeg
+      document.querySelector('#totaal').textContent = totaalPrijs().toFixed(2)
+    }
+
+    // stuurt de bestelling naar de API
+    async function bestel(event) {
+      event.preventDefault() // voorkom dat de browser de pagina opnieuw laadt
+
+      // maak een object van de winkelwagen met alleen id en aantal, bijvoorbeeld { "3": 2 }
+      const winkelwagen = leesWinkelwagen()
+      const aantallen = {}
+      for (const id in winkelwagen) {
+        aantallen[id] = winkelwagen[id].aantal
+      }
+      const klant = Object.fromEntries(new FormData(event.target)) // alle velden van het formulier
+
+      const antwoord = await fetch('/api/checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ klant: klant, winkelwagen: aantallen })
+      })
+      const resultaat = await antwoord.json()
+
+      const status = document.querySelector('#status')
+      if (antwoord.ok) {
+        status.innerHTML = `<p class="alert alert-success">Bedankt voor je bestelling! Je ordernummer is ${resultaat.orderId}.</p>`
+        leegWinkelwagen()
+        toonWinkelwagen()
+      } else {
+        status.innerHTML = `<p class="alert alert-danger">Bestellen is niet gelukt: ${resultaat.fout}</p>`
+      }
+    }
+
+    toonWinkelwagen()
+  </script>
+</body>
+
+</html>

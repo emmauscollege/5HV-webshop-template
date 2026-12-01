@@ -1,13 +1,11 @@
-echo "🛑 Stopping API and static webserver (if running)..."
+# (Her)start de webshop: maakt de database opnieuw en start de server.
+
+echo "Server stoppen (als hij draait)..."
 pkill -f api/index.js
 
-if [ -f db/my.db ]; then
-  echo "🗑️ Old database found, removing it..."
-  rm db/my.db
-fi
-
-echo "🛠️ Generating new database from create.sql and saving to my.db..."
+echo "Database opnieuw maken uit db/create.sql..."
+rm -f db/my.db
 sqlite3 db/my.db < db/create.sql
 
-echo "🚀 Starting API and static webserver..."
+echo "Server starten..."
 node api/index.js

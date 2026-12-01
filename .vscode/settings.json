@@ -14,7 +14,9 @@
       "LICENSE": true,
       "package.json": true,
       "yarn.lock": true,
+      "package-lock.json": true,
       "node_modules": true,
+      "db/my.db": true,
     },
 
     "editor.tabSize": 2,

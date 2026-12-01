@@ -1,122 +1,139 @@
 # Webshop
- 
-Deze repo hoort bij het vak informatica op het Emmauscollege Rotterdam.
-[Meer info over deze opdracht](https://informatica.emmauscollege.nl/)
- 
-# Hoe werkt de webshop?
- 
-De webshop bestaat uit drie delen:
- 
-| Deel | Map | Wat doet het? |
+
+Startcode voor de webshop-opdracht van informatica op het Emmauscollege Rotterdam.
+
+## Starten
+
+1. Wacht tot je Codespace klaar is met opstarten.
+2. Klik onderin op "Bouw DB & Start API", of typ in de terminal:
+   ```
+   bash start.sh
+   ```
+3. Klik rechtsonder op "Open in Browser" (of open het tabblad "Ports" en klik op het wereldbolletje bij poort 8080).
+
+Start de server opnieuw na elke wijziging in `db` of `api`. Stoppen doe je met `Ctrl` + `C` in de terminal.
+Een wijziging in `web` zie je al als je de pagina in de browser ververst.
+
+## Hoe werkt het?
+
+De webshop bestaat uit drie delen. Elk deel heeft een eigen map:
+
+| Map | Deel | Wat doet het? |
 |---|---|---|
-| Database | `db` | Bewaart de producten (naam, prijs, beschrijving, code). |
-| API (server) | `api` | Haalt gegevens uit de database en stuurt ze naar de browser. |
-| Website | `web` | De pagina's die je in de browser ziet (HTML, CSS en JavaScript). |
- 
+| `db` | Database | Bewaart de producten. `create.sql` maakt de tabellen en vult ze. |
+| `api` | Server | Haalt gegevens uit de database en stuurt ze naar de website. |
+| `web` | Website | De pagina's die je in de browser ziet. |
+
 Wat er gebeurt als je de webshop opent:
- 
-1. De browser laadt een pagina uit de map `web`.
-2. JavaScript op die pagina vraagt aan de API welke producten er zijn, bijvoorbeeld via `/api/products`.
-3. De API haalt de producten uit de database en stuurt ze terug als JSON.
-4. JavaScript zet de producten op de pagina.
-De winkelwagen wordt in je browser bewaard (localStorage), niet op de server.
- 
-# Webshop starten
- 
-Typ in de terminal van Codespaces:
+
 ```
-bash start.sh
+Browser                    Server (api/index.js)          Database (db)
+   |  -- /api/products -->        |                            |
+   |                              |  -- SELECT ... FROM ... --> |
+   |                              |  <------ producten -------- |
+   |  <---- JSON ---------        |                            |
+   |  zet producten op de pagina
 ```
-Je kunt ook op de knop "Bouw DB & Start API" onderin het scherm drukken.
- 
-Server stoppen: druk op `Ctrl` + `C` in de terminal.
- 
-Start de server opnieuw na elke wijziging in de database of in de API.
- 
-# Database aanpassen
- 
-De database wordt elke keer opnieuw gemaakt uit `db/create.sql` als je de server start.
-Wil je producten of tabellen aanpassen? Doe dat in `db/create.sql` en start de server opnieuw.
- 
-Afbeeldingen staan in `web/images`. Het product met id 3 gebruikt `3.jpg`.
- 
-# Fouten zoeken
- 
-## In de database
-Open de database in de terminal:
+
+1. De browser laadt `index.html`.
+2. JavaScript in die pagina vraagt de producten op: `fetch('/api/products')`.
+3. De server voert een SQL-query uit op de database.
+4. De server stuurt het antwoord terug als JSON. Je kunt dat zelf bekijken: zet `/api/products` achter het adres van je webshop.
+5. JavaScript maakt voor elk product een kaartje en zet dat op de pagina.
+
+De winkelwagen wordt in je browser bewaard, niet in de database. Een bestelling verschijnt in de terminal van de server.
+
+## De bestanden
+
+| Bestand | Wat staat erin? |
+|---|---|
+| `db/create.sql` | Tabellen maken (`CREATE TABLE`) en vullen (`INSERT INTO`) |
+| `api/index.js` | De adressen van de API en de SQL-queries |
+| `web/index.html` | Overzicht van alle producten, met zoekveld |
+| `web/product.html` | Eén product |
+| `web/winkelwagen.html` | Winkelwagen en bestelformulier |
+| `web/js/winkelwagen.js` | Functies voor de winkelwagen (hoef je meestal niet aan te passen) |
+| `web/css/style.css` | Opmaak |
+| `web/images` | Plaatjes. Product 3 gebruikt `3.jpg`. |
+
+## Voorbeeld 1: een eigenschap toevoegen
+
+Stel: je wilt bij elk product de kleur laten zien. Dan pas je alle drie de delen aan.
+
+Database, in `db/create.sql`: voeg een kolom toe en vul hem.
+```sql
+CREATE TABLE products (
+  ...
+  price NUMERIC(10, 2),
+  kleur VARCHAR(20)
+);
+
+INSERT INTO products (name, description, code, price, kleur) VALUES ('French Film', '...', '816905633-0', 10.5, 'rood');
+```
+
+API, in `api/index.js`: vraag de kolom op in de query.
+```js
+const sqlOpdracht = db.prepare('SELECT id, name, description, code, price, kleur FROM products WHERE id = ?')
+```
+
+Website, in `web/product.html`: maak een plek voor de kleur en vul die in.
+```html
+<p>Kleur: <span id="kleur"></span></p>
+```
+```js
+document.querySelector('#kleur').textContent = product.kleur
+```
+
+Start de server opnieuw en ververs de pagina.
+
+## Voorbeeld 2: zoeken
+
+Het zoekveld op `index.html` gebruikt een parameter in het adres:
+`/api/products?zoek=film` geeft alleen producten met "film" in de naam.
+
+In `api/index.js` lees je de parameter zo:
+```js
+const zoek = request.query.zoek || ''
+```
+En gebruik je hem in de query:
+```js
+db.prepare('SELECT ... FROM products WHERE name LIKE ? ORDER BY id').all(`%${zoek}%`)
+```
+
+Zo kun je ook andere filters maken, bijvoorbeeld `?maxprijs=12` met `WHERE price <= ?`.
+
+## Tabellen koppelen (JOIN)
+
+Heb je meerdere tabellen, dan combineer je ze in de API met een `JOIN`. De API stuurt het resultaat gewoon als JSON door, dus voor de website maakt het niet uit uit hoeveel tabellen de gegevens komen.
+
+Elke `?` in een query wordt ingevuld met wat je meegeeft aan `.get(...)` of `.all(...)`. Zet gegevens van de gebruiker nooit zelf in de SQL-tekst, maar altijd via een `?`.
+
+## Fouten zoeken
+
+In de database: open de database in de terminal met
 ```
 sqlite3 db/my.db
 ```
-Handige commando's:
+Daarna kun je typen:
 - `.tables` toont alle tabellen
-- `.schema products` toont de kolommen van de tabel products
-- `SELECT * FROM products LIMIT 3;` toont de eerste 3 producten (vergeet de `;` niet)
-- `.quit` sluit sqlite3 af
-## In de API
-Zet `/api/products` achter het adres van je webshop, bijvoorbeeld:
-`https://....-8080.app.github.dev/api/products`
-Je ziet dan wat de API terugstuurt.
- 
-Foutmeldingen van de API zie je in de terminal. Je kunt zelf waarden laten zien met:
-```
-console.log("Waarde van i is ", i);
-```
- 
-## In de website
-Open de console in de browser (Chrome: `F12` of rechtermuisknop → Inspecteren → Console).
-Daar zie je foutmeldingen en de uitvoer van `console.log`.
- 
-Zet `debugger` in je code om het programma op die plek te pauzeren als de console open staat.
- 
-# Bestelling mailen
- 
-De shop kan een bevestiging van elke bestelling mailen. Daarvoor heb je een Gmail-account nodig met tweestapsverificatie.
- 
-1. Maak een app-wachtwoord: Google-account → Beveiliging → App-wachtwoorden.
-2. Typ in de terminal (vul je eigen gegevens in):
-```
-export GMAIL_EMAIL=jouwshop@gmail.com
-export GMAIL_PASSWORD=jouwapppassword
-export ORDER_MAIL_TO=jouw@email.nl
-bash start.sh
-```
-3. Plaats een bestelling. In de terminal zie je `Email sent` als het gelukt is, of een foutmelding als het niet gelukt is.
-Deze instellingen verdwijnen als je de terminal sluit. Wil je ze bewaren? Zet ze als secrets in GitHub: Settings → Codespaces → Secrets.
- 
-Zet je wachtwoord nooit in de code. Iedereen kan je repo lezen.
- 
-# Mappen en bestanden
- 
-| Bestand of map | Inhoud |
-|---|---|
-| `db/create.sql` | SQL-commando's die de database maken |
-| `api/index.js` | De API (server) |
-| `web/` | HTML, CSS, JavaScript en afbeeldingen van de website |
-| `web/js/basket.js` | Functies voor de winkelwagen |
-| `start.sh` | Maakt de database en start de server |
-| `.devcontainer/`, `.vscode/` | Instellingen voor Codespaces (niet aanpassen) |
- 
-# Nieuwe dingen in de code
- 
-Je kent HTML, CSS en JavaScript uit de vierde klas. Deze technieken zijn nieuw:
- 
-- Functies als parameter: je kunt een functie meegeven aan een andere functie, net als een variabele.
-- Callbacks: sommige opdrachten (zoals iets ophalen bij de API) duren even. JavaScript wacht daar niet op, maar roept een functie aan zodra het klaar is. Die functie heet een callback.
-- Templates: HTML tussen `<template>` en `</template>` wordt niet getoond. JavaScript kopieert dat stukje voor elk product, vult het in en zet het op de pagina.
-# Vraag en antwoord
- 
-Codespaces zegt "Oh no, it looks like you're offline".
-De firewall van school blokkeert Codespaces soms. Gebruik dan de hotspot van je mobiel.
- 
-# Handige links
- 
+- `.schema products` toont de kolommen van products
+- `SELECT * FROM products;` toont alle producten (vergeet de `;` niet)
+- `.quit` sluit af
+
+In de API: kijk in de terminal. Daar zie je elke SQL-query en alle foutmeldingen. Zelf iets laten zien kan met `console.log("waarde van x:", x)`.
+
+In de website: open de console van de browser (`F12`, of rechtermuisknop → Inspecteren → Console). Daar zie je foutmeldingen en de uitvoer van `console.log`.
+
+Werkt de winkelwagen raar nadat je de database hebt aangepast? Klik op "Winkelwagen legen".
+
+## Werk opslaan op GitHub
+
+Open links het tabblad Source Control, typ een korte beschrijving van wat je gedaan hebt en klik op Commit. Je werk wordt dan ook meteen naar GitHub gestuurd.
+Doe dit elke les. Haal ook het werk van je teamgenoot binnen met de knop Sync.
+
+## Handige links
+
 - HTML, CSS en JavaScript: https://www.w3schools.com
-- SQL leren: https://www.khanacademy.org/computing/computer-programming/sql
-- sqlite3 in de terminal: https://www.sqlite.org/cli.html
+- SQL: https://www.khanacademy.org/computing/computer-programming/sql
 - better-sqlite3 (database in JavaScript): https://github.com/WiseLibs/better-sqlite3/blob/master/docs/api.md
 - Express (server): https://expressjs.com
-- Nodemailer met Gmail: https://nodemailer.com/guides/using-gmail
-# Credits
- 
-Gebaseerd op werk van [avs123a](https://github.com/avs123a/NodeJS-simple-example) en [Robert Bakker](https://github.com/Notalifeform).
- 
