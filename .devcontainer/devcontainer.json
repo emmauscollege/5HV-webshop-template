@@ -1,8 +1,8 @@
 // configuration of codespace server
 // more info https://containers.dev/implementors/json_reference/
 {
-	// klein image met alleen Node.js 22 (het universal-image is vele GB groot en traag)
-	"image": "mcr.microsoft.com/devcontainers/javascript-node:22",
+	// klein image met alleen Node.js 24 (het universal-image is vele GB groot en traag)
+	"image": "mcr.microsoft.com/devcontainers/javascript-node:24",
 	// installeer sqlite3 (voor de terminal) en de packages uit package.json
 	"onCreateCommand": "sudo apt-get update && sudo apt-get install -y --no-install-recommends sqlite3 && npm install --no-audit --no-fund",
 
