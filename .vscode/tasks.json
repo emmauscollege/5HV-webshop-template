@@ -16,7 +16,7 @@
     {
       "label": "Seed database",
       "type": "shell",
-      "command": "rm -f db/database.db; sqlite3 db/database.db < db/seed.sql",
+      "command": "rm -f db/database.db; sqlite3 db/my.db < db/create.sql",
       "problemMatcher": []
     }
   ]

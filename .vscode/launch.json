@@ -6,7 +6,7 @@
       "request": "launch",
       "name": "Start Server",
       "skipFiles": ["<node_internals>/**"],
-      "program": "${workspaceFolder}/server.js"
+      "program": "${workspaceFolder}/api/index.js"
     }
   ]
 }
