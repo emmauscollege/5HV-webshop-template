@@ -6,7 +6,7 @@
     "start": "bash start.sh"
   },
   "dependencies": {
-    "better-sqlite3": "^11.6.0",
+    "better-sqlite3": "^12.4.1",
     "express": "^5.2.1"
   },
   "license": "MIT"
